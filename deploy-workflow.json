@@ -1,0 +1,27 @@
+{
+  "name": "Deploy to Production",
+  "author": "agent",
+  "mode": "sequential",
+  "tasks": [
+    {
+      "task": "shell.exec",
+      "args": "echo 'Stopping any existing processes...' && pkill -f node || true",
+      "waitForPort": false
+    },
+    {
+      "task": "shell.exec",
+      "args": "echo 'Cleaning build artifacts...' && rm -rf dist || true",
+      "waitForPort": false
+    },
+    {
+      "task": "shell.exec",
+      "args": "echo 'Building for production...' && NODE_ENV=production npm run build",
+      "waitForPort": false
+    },
+    {
+      "task": "shell.exec",
+      "args": "echo 'Starting production server...' && PORT=3000 NODE_ENV=production node dist/index.js",
+      "waitForPort": 3000
+    }
+  ]
+}

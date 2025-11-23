@@ -1,0 +1,18 @@
+# This is a guide for manual deployment on Replit
+
+# STEP 1: Make sure the app is not running
+# Click on "Stop" in the toolbar or type "pkill node" in Shell
+
+# STEP 2: Set the environment to production 
+# export NODE_ENV=production
+
+# STEP 3: Build the application
+# npm run build
+
+# STEP 4: Start the server with the right port
+# PORT=3000 node dist/index.js
+
+# If you're using the Replit deployment button:
+# 1. The system will automatically run the build script from package.json
+# 2. It will then run the start script to launch your application
+# 3. Make sure your server listens on the port provided by Replit (process.env.PORT)

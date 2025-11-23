@@ -1,0 +1,176 @@
+// Post-statistics endpoint
+router.post("/post-statistics", async (req, res) => {
+  if (!req.user) {
+    return res.status(401).json({ error: "Unauthorized" });
+  }
+
+  try {
+    const { id } = req.body;
+    if (!id) {
+      return res.status(400).json({ error: "Post ID is required" });
+    }
+    
+    // Get user's social profile for authentication
+    const [profile] = await db
+      .select()
+      .from(userSocialProfiles)
+      .where(eq(userSocialProfiles.userId, req.user.id));
+
+    if (!profile || !profile.profileKey) {
+      throw new Error("No social profile found. Please generate a profile first.");
+    }
+
+    const response = await fetch("https://api.ayrshare.com/api/analytics/post", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Authorization": `Bearer ${AYRSHARE_API_KEY}`,
+        "Profile-Key": profile.profileKey
+      },
+      body: JSON.stringify({
+        id,
+        platforms: ["facebook", "twitter", "linkedin", "instagram", "tiktok", "youtube"]
+      })
+    });
+
+    if (!response.ok) {
+      const errorText = await response.text();
+      console.error('Ayrshare Analytics API Error:', {
+        status: response.status,
+        statusText: response.statusText,
+        responseBody: errorText
+      });
+      throw new Error(`Failed to fetch post analytics: ${response.statusText}`);
+    }
+
+    const data = await response.json();
+    console.log('Received analytics data:', data);
+
+    // If Facebook analytics data is available, store it in the database
+    if (data.facebook) {
+      const fbData = data.facebook;
+      const fbAnalytics = fbData.analytics || {};
+      
+      console.log('Facebook Analytics Raw Data:', {
+        postId: fbData.id,
+        postUrl: fbData.postUrl,
+        status: fbData.status,
+        fullAnalytics: fbAnalytics
+      });
+
+      // Log basic metrics before storing
+      console.log('Facebook Basic Metrics:', {
+        likes: fbAnalytics.likes,
+        comments: fbAnalytics.commentsCount,
+        shares: fbAnalytics.sharesCount,
+        reach: fbAnalytics.reach,
+        impressions: fbAnalytics.impressions,
+        engagement: fbAnalytics.engagement,
+        clicks: fbAnalytics.clicks
+      });
+
+      // Retrieve the user post record
+      const [userPost] = await db
+        .select()
+        .from(userPosts)
+        .where(eq(userPosts.ayrsharePostId, id));
+
+      if (!userPost) {
+        console.error("No matching user post found for post id", id);
+      } else {
+        // Delete any existing stats for this post first
+        await db
+          .delete(facebookPostsStats)
+          .where(
+            and(
+              eq(facebookPostsStats.userPostId, userPost.id),
+              eq(facebookPostsStats.platformPostId, fbData.id)
+            )
+          );
+
+        // Store the analytics data
+        const [storedStats] = await db
+          .insert(facebookPostsStats)
+          .values({
+            userPostId: userPost.id,
+            platformPostId: fbData.id,
+            postUrl: fbData.postUrl,
+            status: fbData.status || 'unknown',
+            commentsCount: fbAnalytics.commentsCount || 0,
+            impressions: fbAnalytics.impressions || 0,
+            likeCount: fbAnalytics.likeCount || 0,
+            shareCount: fbAnalytics.sharesCount || 0,
+            likes: fbAnalytics.likes || 0,
+            shares: fbAnalytics.shares || 0,
+            clicks: fbAnalytics.clicks || 0
+          })
+          .returning();
+
+        console.log("Successfully stored Facebook analytics:", storedStats);
+      }
+    }
+
+    // Process Twitter analytics if available
+    if (data.twitter) {
+      const twitterData = data.twitter;
+      const analytics = twitterData.analytics;
+
+      console.log('Processing Twitter analytics:', {
+        postId: twitterData.id,
+        postUrl: twitterData.postUrl,
+        analytics: analytics
+      });
+
+      // Retrieve the user post record
+      const [userPost] = await db
+        .select()
+        .from(userPosts)
+        .where(eq(userPosts.ayrsharePostId, id));
+
+      if (!userPost) {
+        console.error("No matching user post found for post id", id);
+      } else {
+        // Store the analytics data
+        const statsData = {
+          userPostId: userPost.id,
+          platformPostId: twitterData.id,
+          postUrl: twitterData.postUrl,
+          profileVisits: analytics.nonPublicMetrics?.userProfileClicks || 0,
+          impressions: analytics.nonPublicMetrics?.impressionCount || 0,
+          likes: analytics.publicMetrics?.likeCount || 0,
+          retweets: analytics.publicMetrics?.retweetCount || 0,
+          replies: analytics.publicMetrics?.replyCount || 0,
+          clicks: analytics.nonPublicMetrics?.urlLinkClicks || 0,
+          followersGained: 0,
+          videoMetrics: analytics.videoMetrics || null
+        };
+
+        // Delete any existing stats for this post
+        await db
+          .delete(twitterPostsStats)
+          .where(
+            and(
+              eq(twitterPostsStats.userPostId, userPost.id),
+              eq(twitterPostsStats.platformPostId, twitterData.id)
+            )
+          );
+
+        // Insert new stats
+        const [storedStats] = await db
+          .insert(twitterPostsStats)
+          .values(statsData)
+          .returning();
+
+        console.log("Successfully stored Twitter analytics:", storedStats);
+      }
+    }
+
+    res.json(data);
+  } catch (error) {
+    console.error("Error fetching post analytics:", error);
+    res.status(500).json({
+      error: "Failed to fetch post analytics",
+      details: error instanceof Error ? error.message : String(error)
+    });
+  }
+});

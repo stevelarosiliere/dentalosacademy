@@ -1,0 +1,56 @@
+# Node.js dependencies
+node_modules/
+npm-debug.log
+yarn-debug.log
+yarn-error.log
+
+# Environment variables
+.env
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+
+# Build outputs
+/dist
+/build
+/.next
+/out
+
+# Private keys and secrets
+server/config/ayrshare.key
+*.pem
+*.key
+!server/config/ayrshare.key.example
+
+# Logs
+logs
+*.log
+
+# OS files
+.DS_Store
+Thumbs.db
+
+dist
+.DS_Store
+server/public
+vite.config.ts.*
+*.tar.gz
+uploads/
+uploads/*
+attached_assets/
+*.mov
+*.mp3
+*.wav
+.env
+*.mp4
+*.avi
+*.mkv
+*.webm
+*.gif
+*.zip
+*.rar
+*.7z
+.env
+.env.*
+*.logserver/config/ayrshare-private-key.pem

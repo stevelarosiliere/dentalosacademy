@@ -1,0 +1,134 @@
+import { useQuery } from "@tanstack/react-query";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { Crown, Info, CheckCircle2 } from "lucide-react";
+import { Subscription } from "@shared/schema";
+import { Button } from "@/components/ui/button";
+import { useLocation } from "wouter";
+import { PricingPlans } from "@/components/pricing-plans";
+import { Badge } from "@/components/ui/badge";
+
+export default function ProfilePage() {
+  const { data: subscription, isLoading: isLoadingSubscription } = useQuery<Subscription>({
+    queryKey: ["/api/user/subscription"],
+    refetchInterval: 5000, // Refresh subscription status frequently
+  });
+
+  const isPlanFree = !subscription?.planType || subscription.planType.toLowerCase() === "free";
+  const [, setLocation] = useLocation();
+  const navigateToPlans = () => setLocation("/home#pricing");
+
+  return (
+    <div className="container mx-auto p-6 max-w-7xl space-y-8">
+      {/* Current Subscription Card */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Crown className="h-5 w-5 text-blue-500" />
+            Your Subscription
+          </CardTitle>
+          <CardDescription>
+            Current plan and subscription information
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          {isLoadingSubscription ? (
+            <div className="flex justify-center p-6">
+              <div className="animate-pulse h-4 w-32 bg-gray-200 rounded"></div>
+            </div>
+          ) : (
+            <div className="space-y-6">
+              <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+                <div>
+                  <h3 className="text-lg font-semibold">
+                    {subscription?.planType ? (
+                      <div className="flex items-center gap-2">
+                        <span className="capitalize">{subscription.planType}</span>
+                        <Badge variant={isPlanFree ? "outline" : "default"} className={isPlanFree ? "" : "bg-blue-500"}>
+                          {isPlanFree ? "Free" : "Paid"}
+                        </Badge>
+                      </div>
+                    ) : (
+                      "Free Plan"
+                    )}
+                  </h3>
+                  <p className="text-sm text-muted-foreground mt-1">
+                    {isPlanFree 
+                      ? "Basic access with limited features" 
+                      : "Full access to all premium features"}
+                  </p>
+                </div>
+                
+                {isPlanFree ? (
+                  <Button onClick={navigateToPlans}>
+                    Upgrade Plan
+                  </Button>
+                ) : (
+                  <div className="flex items-center gap-2">
+                    <CheckCircle2 className="h-5 w-5 text-green-500" />
+                    <span className="text-sm font-medium text-green-600">Active Subscription</span>
+                  </div>
+                )}
+              </div>
+
+              {!isPlanFree && subscription && (
+                <div className="bg-gray-50 dark:bg-zinc-900 rounded-lg p-4">
+                  <h4 className="text-sm font-medium mb-2 flex items-center gap-2">
+                    <Info className="h-4 w-4" />
+                    Subscription Details
+                  </h4>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                      <p className="text-xs text-muted-foreground">Status</p>
+                      <p className="text-sm font-medium capitalize">{subscription.status}</p>
+                    </div>
+                    {subscription.currentPeriodEnd && (
+                      <div>
+                        <p className="text-xs text-muted-foreground">Next billing date</p>
+                        <p className="text-sm font-medium">
+                          {new Date(subscription.currentPeriodEnd).toLocaleDateString()}
+                        </p>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {isPlanFree && (
+                <div className="p-4 rounded-lg bg-blue-500/10 border border-blue-200 dark:border-blue-900">
+                  <div className="flex items-start gap-3">
+                    <Info className="h-5 w-5 text-blue-500 mt-0.5" />
+                    <div>
+                      <p className="text-sm text-blue-700 dark:text-blue-400 font-medium">
+                        Upgrade to a paid plan to unlock all features
+                      </p>
+                      <p className="text-xs text-blue-600/70 dark:text-blue-400/70 mt-1">
+                        Get access to advanced analytics, social media features, and much more.
+                      </p>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="mt-3 border-blue-300 dark:border-blue-700 text-blue-700 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950"
+                        onClick={navigateToPlans}
+                      >
+                        View Plans
+                      </Button>
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Pricing Plans */}
+      <PricingPlans />
+    </div>
+  );
+}
